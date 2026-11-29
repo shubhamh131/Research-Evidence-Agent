@@ -2,10 +2,13 @@ import hashlib
 import json
 import re
 from pathlib import Path
+import logging
 
 import arxiv
 
 from app.models import Paper, SourcePlatform
+
+logger = logging.getLogger(__name__)
 
 STOPWORDS = {
     "vs",
@@ -65,7 +68,13 @@ def search_arxiv(query: str, max_results: int = 5) -> list[Paper]:
     if file.exists():
         return [Paper(**p) for p in json.loads(file.read_text())]
 
-    papers = _search_arxiv_live(query, max_results)
+    try:
+        papers = _search_arxiv_live(query, max_results)
+    except (arxiv.ArxivError, arxiv.HTTPError, TimeoutError) as exc:
+        logger.exception("arXiv search failed")
+        raise RuntimeError(
+            "arXiv is temporarily unavailable. Please try again later."
+        ) from exc
     if papers:
         file.write_text(json.dumps([p.model_dump(mode="json") for p in papers]))
     return papers

@@ -1,6 +1,10 @@
 import json
 import os
 from pathlib import Path
+from dotenv import load_dotenv
+import groq
+
+load_dotenv()
 
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
@@ -10,6 +14,7 @@ from flask import Flask, jsonify, request, send_from_directory
 ROOT = Path(__file__).resolve().parent
 
 app = Flask(__name__)
+
 
 # Limit incoming request size
 app.config["MAX_CONTENT_LENGTH"] = 1024 * 1024
@@ -37,7 +42,7 @@ def latest_eval():
 
 
 @app.route("/api/research", methods=["POST"])
-@limiter.limit("5  per minute")
+@limiter.limit("5 per minute")
 def research():
     payload = request.get_json(silent=True)
 
@@ -104,10 +109,45 @@ def research():
                 "total_seconds": sum(timings.values()),
             }
         )
+    except groq.AuthenticationError:
+        app.logger.exception("Groq authentication failed")
+        return jsonify(
+            {"error": "The AI service authentication failed. Please try again later."}
+        ), 503
+
+    except groq.RateLimitError:
+        app.logger.exception("Groq rate limit exceeded")
+        return jsonify(
+            {
+                "error": "The AI service is receiving too many requests. Please try again shortly."
+            }
+        ), 503
+
+    except (groq.APIConnectionError, groq.APITimeoutError, groq.InternalServerError):
+        app.logger.exception("Groq service unavailable")
+        return jsonify(
+            {
+                "error": "The AI service is temporarily unavailable. Please try again later."
+            }
+        ), 503
+
+    except groq.APIStatusError:
+        app.logger.exception("Groq API request failed")
+        return jsonify(
+            {
+                "error": "The AI service could not process this request. Please try again."
+            }
+        ), 502
+
+    except RuntimeError as exc:
+        app.logger.exception("External research service failed")
+        return jsonify({"error": str(exc)}), 503
 
     except Exception:
         app.logger.exception("Research run failed")
-        return jsonify({"error": "Research run failed. Please try again."}), 500
+        return jsonify(
+            {"error": "An unexpected error occurred during research. Please try again."}
+        ), 500
 
 
 if __name__ == "__main__":

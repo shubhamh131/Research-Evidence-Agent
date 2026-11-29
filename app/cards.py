@@ -1,7 +1,7 @@
 from langchain_core.prompts import ChatPromptTemplate
 
 from app.models import Chunk, Paper, PaperCard, StudyCard
-from app.screening.screen import llm
+from app.screening.score import llm
 from app.evidence.citation import quote_found
 
 SYSTEM_TEXT = """

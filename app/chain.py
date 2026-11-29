@@ -6,7 +6,7 @@ from app.collection.collect import collect_papers
 from app.evidence.gather import gather_evidence
 from app.planner import make_plan
 from app.screening.prefilter import embed_filter
-from app.screening.screen import screen_papers
+from app.screening.score import screen_papers
 from app.cards import make_cards
 from app.conflicts import explain_conflict
 

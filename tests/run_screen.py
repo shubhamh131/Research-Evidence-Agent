@@ -1,6 +1,6 @@
 from app.planner import make_plan
 from app.collection.collect import collect_papers
-from app.screening.screen import screen_papers
+from app.screening.score import screen_papers
 from app.screening.prefilter import embed_filter
 
 question = "Are RNNs replaced by transformers?"
