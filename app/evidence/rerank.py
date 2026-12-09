@@ -1,16 +1,49 @@
-from sentence_transformers import CrossEncoder
-
+import os
+import httpx
+from dotenv import load_dotenv
 from app.models import Chunk
 
-reranker = CrossEncoder("cross-encoder/ms-marco-MiniLM-L-6-v2")
+load_dotenv()
+JINA_RERANK_URL = "https://api.jina.ai/v1/rerank"
 
 
-def rerank(quries: list[str], chunks: list[Chunk], per_paper: int = 3) -> list[Chunk]:
-    pairs = [(q, c.text) for c in chunks for q in quries]
-    scores = reranker.predict(pairs)
+def rerank(queries: list[str], chunks: list[Chunk], per_paper: int = 3) -> list[Chunk]:
+    if not chunks or not queries:
+        return []
 
-    n = len(quries)
-    best = [max(scores[i * n : (i + 1) * n]) for i in range(len(chunks))]
+    headers = {
+        "Authorization": f"Bearer {os.getenv('JINA_API_KEY')}",
+        "Content-Type": "application/json",
+    }
+    doc_texts = [c.text for c in chunks]
+
+    # Track the highest score across all queries for each chunk (same as your max() logic)
+    best = [float("-inf")] * len(chunks)
+
+    for q in queries:
+        response = httpx.post(
+            JINA_RERANK_URL,
+            headers=headers,
+            json={
+                "model": "jina-reranker-v2-base-multilingual",
+                "query": q,
+                "documents": doc_texts,
+                "top_n": len(
+                    doc_texts
+                ),  # Score every chunk so we can take the max across queries
+                "return_documents": False,  # Saves bandwidth & tokens
+            },
+            timeout=30.0,
+        )
+        response.raise_for_status()
+
+        for item in response.json()["results"]:
+            idx = item["index"]
+            score = item["relevance_score"]
+            if score > best[idx]:
+                best[idx] = score
+
+    # Your exact sorting and per_paper filtering logic (untouched)
     ranked = sorted(zip(best, chunks), key=lambda x: x[0], reverse=True)
 
     count = {}
