@@ -41,7 +41,7 @@ def embed_filter(
     query_text = [plan.original_question] + [sq.question for sq in plan.sub_questions]
     papers_texts = [f"{p.title}. {p.abstract}" for p in papers]
 
-    # Combine queries + papers into 1 API call instead of 2 (cuts latency & RPM in half)
+    # Combine queries + papers ino 1 API call instead of 2 (cuts latency & RPM in half)
     all_vecs = embed_text(query_text + papers_texts)
 
     num_queries = len(query_text)

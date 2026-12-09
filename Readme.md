@@ -27,10 +27,9 @@ source .venv/bin/activate       # macOS/Linux
 # .venv\Scripts\activate       # Windows PowerShell
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
-python -m pip install fastembed
 ```
 
-FastEmbed is used by the embedding and reranking code. It is not currently listed in `requirements.txt`, so install it separately as shown above.
+The requirements file contains the app's direct dependencies. Embedding and reranking use Jina AI's hosted API; FastEmbed and Sentence Transformers are not needed by the current code.
 
 ### 2. API keys
 
