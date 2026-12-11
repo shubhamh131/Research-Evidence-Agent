@@ -1,4 +1,7 @@
 import re
+from pathlib import Path
+from typing import Iterator
+
 from app.models import Chunk
 
 HEADING = re.compile(r"^\d+(\.\d+)*\s+[A-Z][A-Za-z ,\-]{2,60}$")
@@ -91,3 +94,120 @@ def make_chunks(
                 break
 
     return chunks
+
+
+def iter_sections(txt_path: Path) -> Iterator[tuple[str, str]]:
+    """Read cached paper text line-by-line and yield one section at a time."""
+    current_section = "Unknown"
+    current_lines: list[str] = []
+    pending_line: str | None = None
+
+    with txt_path.open("r", encoding="utf-8") as file:
+        while True:
+            raw_line = pending_line if pending_line is not None else file.readline()
+            pending_line = None
+            if not raw_line:
+                break
+
+            line = raw_line.strip()
+            if not line:
+                continue
+
+            # Do not include the bibliography in retrieval candidates.
+            if re.match(r"^(?:\d+(?:\.\d+)*\s+)?references\b", line, re.I):
+                break
+
+            heading = line if HEADING.match(line) else None
+            numeric_heading = False
+            if heading is None and NUM_ONLY.match(line):
+                next_line = file.readline()
+                if next_line and TITLE_ONLY.match(next_line.strip()):
+                    heading = f"{line} {next_line.strip()}"
+                    numeric_heading = True
+                else:
+                    pending_line = next_line or None
+
+            if heading:
+                parts = heading.split()[0].split(".")
+                top = int(parts[0])
+                current_top = _top_level(current_section)
+                if len(parts) == 1:
+                    bad = top != current_top + 1
+                else:
+                    bad = top not in (current_top, current_top + 1) or int(parts[1]) == 0
+
+                if bad:
+                    # The old parser treated malformed numbered headings as body text.
+                    if numeric_heading:
+                        title = heading[len(line):].strip()
+                        pending_line = title + "\n"
+                    heading = None
+
+            if heading:
+                if current_lines:
+                    section_text = " ".join(current_lines)
+                    current_lines.clear()
+                    yield current_section, section_text
+                current_section = heading
+            else:
+                current_lines.append(line)
+
+    if current_lines:
+        yield current_section, " ".join(current_lines)
+
+
+def _iter_section_chunks(
+    arxiv_id: str,
+    section: str,
+    text: str,
+    size: int,
+    overlap: int,
+) -> Iterator[Chunk]:
+    """Yield bounded-size word windows without building a section-wide word list."""
+    step = size - overlap
+    if step <= 0:
+        raise ValueError("overlap must be smaller than chunk size")
+
+    window: list[str] = []
+    emitted = False
+    has_tail_after_full_chunk = False
+
+    def build_chunk(words: list[str]) -> Chunk | None:
+        if not words:
+            return None
+        numeric = sum(any(char.isdigit() for char in word) for word in words)
+        chunk_text = " ".join(words)
+        if numeric / len(words) < 0.3 and "@" not in chunk_text:
+            return Chunk(arxiv_id=arxiv_id, section=section, text=chunk_text)
+        return None
+
+    for match in re.finditer(r"\S+", text):
+        window.append(match.group())
+        if emitted:
+            has_tail_after_full_chunk = True
+
+        if len(window) == size:
+            chunk = build_chunk(window)
+            if chunk is not None:
+                yield chunk
+            del window[:step]
+            emitted = True
+            has_tail_after_full_chunk = False
+
+    if (not emitted and len(window) >= 20) or (
+        emitted and has_tail_after_full_chunk and len(window) >= 20
+    ):
+        chunk = build_chunk(window)
+        if chunk is not None:
+            yield chunk
+
+
+def iter_chunks(
+    arxiv_id: str,
+    txt_path: Path,
+    size: int = 200,
+    overlap: int = 50,
+) -> Iterator[Chunk]:
+    """Yield chunks from a cached text file, retaining only one section at a time."""
+    for section, text in iter_sections(txt_path):
+        yield from _iter_section_chunks(arxiv_id, section, text, size, overlap)
