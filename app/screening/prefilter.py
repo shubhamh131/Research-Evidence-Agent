@@ -1,5 +1,6 @@
 import numpy as np
 import httpx
+import logging
 from app.models import Paper, ResearchPlan
 import os
 from dotenv import load_dotenv
@@ -7,29 +8,40 @@ from dotenv import load_dotenv
 load_dotenv()
 JINA_API_KEY = os.getenv("JINA_API_KEY")
 JINA_EMBED_URL = "https://api.jina.ai/v1/embeddings"
+logger = logging.getLogger(__name__)
 
 
 def embed_text(texts: list[str]) -> np.ndarray:
-    response = httpx.post(
-        JINA_EMBED_URL,
-        headers={
-            "Authorization": f"Bearer {JINA_API_KEY}",
-            "Content-Type": "application/json",
-        },
-        json={
-            "model": "jina-embeddings-v3",
-            "task": "retrieval.passage",
-            "dimensions": 256,
-            "input": texts,
-        },
-        timeout=30.0,
-    )
-    response.raise_for_status()
-    vecs = np.array(
-        [item["embedding"] for item in response.json()["data"]],
-        dtype=np.float32,
-    )
-    return vecs / np.linalg.norm(vecs, axis=1, keepdims=True)
+    if not texts:
+        return np.empty((0, 256), dtype=np.float32)
+    if not JINA_API_KEY:
+        raise RuntimeError("JINA_API_KEY is missing from the environment.")
+
+    try:
+        response = httpx.post(
+            JINA_EMBED_URL,
+            headers={
+                "Authorization": f"Bearer {JINA_API_KEY}",
+                "Content-Type": "application/json",
+            },
+            json={
+                "model": "jina-embeddings-v3",
+                "task": "retrieval.passage",
+                "dimensions": 256,
+                "input": texts,
+            },
+            timeout=30.0,
+        )
+        response.raise_for_status()
+        data = response.json()["data"]
+        vecs = np.asarray([item["embedding"] for item in data], dtype=np.float32)
+        if vecs.ndim != 2 or vecs.shape != (len(texts), 256):
+            raise ValueError("Embedding API returned an unexpected vector shape")
+        norms = np.linalg.norm(vecs, axis=1, keepdims=True)
+        return vecs / np.maximum(norms, 1e-12)
+    except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
+        logger.exception("Jina embedding request failed")
+        raise RuntimeError("The embedding service failed. Please try again.") from exc
 
 
 def embed_filter(

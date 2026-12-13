@@ -50,8 +50,16 @@ def make_cards(
         for p in papers
     ]
 
-    results = card_chain.batch(inputs, config={"max_concurrency": 2})
+    results = card_chain.batch(
+        inputs,
+        config={"max_concurrency": 2},
+        return_exceptions=True,
+    )
     for p, r in zip(papers, results):
+        if isinstance(r, Exception):
+            raise RuntimeError(
+                f"Study-card generation failed for paper {p.arxiv_id}. Please retry."
+            ) from r
         source = (
             " ".join(c.text for c in by_paper.get(p.arxiv_id, [])) + " " + p.abstract
         )

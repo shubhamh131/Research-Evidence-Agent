@@ -37,20 +37,28 @@ def fetch_paper_text(arxiv_id: str) -> Path:
                 "Could not download a research paper from arXiv. Please try again later."
             ) from exc
 
-        # Extract one page at a time and write directly to disk.
-        with pymupdf.open(pdf_temp, filetype="pdf") as doc:
-            with text_temp.open("w", encoding="utf-8") as f:
-                for page in doc:
-                    f.write(page.get_text())
-                    f.write("\n")
+        try:
+            # Extract one page at a time and write directly to disk.
+            with pymupdf.open(pdf_temp, filetype="pdf") as doc:
+                with text_temp.open("w", encoding="utf-8") as f:
+                    for page in doc:
+                        f.write(page.get_text())
+                        f.write("\n")
 
-        # Publish only a complete text cache; the temporary PDF is no longer needed.
-        text_temp.replace(file)
+            # Publish only a complete text cache; the temporary PDF is no longer needed.
+            text_temp.replace(file)
+        except Exception as exc:
+            logger.exception("PDF text extraction failed for %s", arxiv_id)
+            raise RuntimeError(
+                "Could not extract text from a paper PDF. Please try again later."
+            ) from exc
 
     finally:
         for temp_file in (pdf_temp, text_temp):
-            if temp_file.exists():
-                temp_file.unlink()
+            try:
+                temp_file.unlink(missing_ok=True)
+            except OSError:
+                logger.exception("Could not remove temporary file %s", temp_file)
         # Collect unreachable Python/PyMuPDF objects; RSS may not immediately fall.
         gc.collect()
 

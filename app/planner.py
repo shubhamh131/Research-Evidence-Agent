@@ -1,10 +1,13 @@
+import logging
+
 from dotenv import load_dotenv
 from langchain_groq import ChatGroq
 from langchain_core.prompts import ChatPromptTemplate
 from app.models import ResearchPlan
 
 load_dotenv()
-llm = ChatGroq(model="openai/gpt-oss-20b", temperature=0)
+logger = logging.getLogger(__name__)
+llm = ChatGroq(model="openai/gpt-oss-20b", temperature=0.3)
 SYSTEM_TEXT = """You are a research planner. Break the user's research question into 3-5 specific sub-questions that together cover it.
 Rules:
 - Include at least one sub-question with stance "opposing" that looks for evidence against the question's premise, or for exceptions.
@@ -19,5 +22,10 @@ planner = prompt | llm.with_structured_output(ResearchPlan)
 
 
 def make_plan(question: str) -> ResearchPlan:
-    result = planner.invoke({"question": question})
-    return result
+    try:
+        return planner.invoke({"question": question})
+    except Exception as exc:
+        logger.exception("Research planning failed")
+        raise RuntimeError(
+            "Could not create a research plan. Please try again."
+        ) from exc

@@ -1,3 +1,4 @@
+import logging
 import time
 
 from app.models import Chunk, Paper, ResearchPlan
@@ -5,6 +6,8 @@ from app.evidence.pdf import fetch_paper_text
 from app.evidence.rerank import rerank
 from app.evidence.retrieve import retrieve_top_k_for_paper
 from app.screening.prefilter import embed_text
+
+logger = logging.getLogger(__name__)
 
 
 def gather_evidence(
@@ -19,6 +22,9 @@ def gather_evidence(
 
     candidates = []
     for p in papers:
+        if not p.arxiv_id:
+            logger.warning("Skipping paper without an arXiv ID: %s", p.title)
+            continue
         start = time.perf_counter()
         text_path = fetch_paper_text(p.arxiv_id)
         candidates.extend(

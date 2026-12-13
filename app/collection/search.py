@@ -5,6 +5,7 @@ from pathlib import Path
 import logging
 
 import arxiv
+from pydantic import ValidationError
 
 from app.models import Paper, SourcePlatform
 
@@ -66,7 +67,11 @@ def search_arxiv(query: str, max_results: int = 5) -> list[Paper]:
     key = hashlib.md5(f"{query}|{max_results}".encode()).hexdigest()
     file = SEARCH_CACHE / f"{key}.json"
     if file.exists():
-        return [Paper(**p) for p in json.loads(file.read_text())]
+        try:
+            cached = json.loads(file.read_text(encoding="utf-8"))
+            return [Paper(**paper) for paper in cached]
+        except (OSError, json.JSONDecodeError, ValidationError, TypeError) as exc:
+            logger.warning("Ignoring invalid arXiv cache entry %s: %s", file, exc)
 
     try:
         papers = _search_arxiv_live(query, max_results)
@@ -76,5 +81,12 @@ def search_arxiv(query: str, max_results: int = 5) -> list[Paper]:
             "arXiv is temporarily unavailable. Please try again later."
         ) from exc
     if papers:
-        file.write_text(json.dumps([p.model_dump(mode="json") for p in papers]))
+        try:
+            file.write_text(
+                json.dumps([paper.model_dump(mode="json") for paper in papers]),
+                encoding="utf-8",
+            )
+        except OSError:
+            # Search results remain usable when the optional disk cache is unavailable.
+            logger.exception("Could not write arXiv cache entry %s", file)
     return papers

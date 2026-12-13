@@ -1,18 +1,33 @@
+import logging
+import os
+
 from app.models import Conflict, PaperCard
-from langchain_groq import ChatGroq
+from langchain_openai import ChatOpenAI
 from dotenv import load_dotenv
 from langchain_core.prompts import ChatPromptTemplate
 from app.models import ConflictExplanation
 
 load_dotenv()
+logger = logging.getLogger(__name__)
 
-llm = ChatGroq(
-    model="openai/gpt-oss-20b",
-    temperature=0,
-    max_retries=5,
-    max_tokens=4096,
-    reasoning_effort="low",
-)
+
+def make_llm() -> ChatOpenAI:
+    api_key = os.getenv("OPENROUTER_API_KEY")
+
+    if not api_key:
+        raise RuntimeError("OPENROUTER_API_KEY is missing from the environment.")
+
+    return ChatOpenAI(
+        model="nvidia/nemotron-3-ultra-550b-a55b:free",
+        base_url="https://openrouter.ai/api/v1",
+        api_key=api_key,
+        temperature=0.2,
+        timeout=60,
+        max_retries=0,
+        max_tokens=4096,
+        extra_body={"reasoning": {"effort": "low"}},
+    )
+
 
 SYSTEM_TEXT = """
 You explain why research papers disagree on a question.
@@ -87,12 +102,19 @@ def explain_conflict(cards: list[PaperCard]) -> Conflict:
         [("system", SYSTEM_TEXT), ("human", "Research cards:\n{card_text}")]
     )
 
-    chain = prompt | llm.with_structured_output(ConflictExplanation).with_retry(
-        stop_after_attempt=3
-    )
+    try:
+        llm = make_llm()
+        chain = prompt | llm.with_structured_output(
+            ConflictExplanation, method="function_calling"
+        ).with_retry(stop_after_attempt=2)
+        llm_result = chain.invoke({"card_text": card_text})
 
-    llm_result = chain.invoke({"card_text": card_text})
+        return result.model_copy(
+            update={"explanation": llm_result.explanation, "factor": llm_result.factor}
+        )
+    except Exception as e:
+        logger.exception("Conflict explanation failed")
 
-    return result.model_copy(
-        update={"explanation": llm_result.explanation, "factor": llm_result.factor}
-    )
+        return result.model_copy(
+            update={"explanation": "Explanation unavailable", "factor": "unclear"}
+        )

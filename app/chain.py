@@ -1,10 +1,10 @@
+import logging
 import time
 
 from langchain_core.runnables import RunnableLambda, RunnablePassthrough
-
+from app.planner import make_plan
 from app.collection.collect import collect_papers
 from app.evidence.gather import gather_evidence
-from app.planner import make_plan
 from app.screening.prefilter import embed_filter
 from app.screening.score import screen_papers
 from app.cards import make_cards
@@ -16,13 +16,17 @@ from langchain_core.globals import set_llm_cache
 
 set_llm_cache(SQLiteCache(database_path="cache/llm.db"))
 TIMES = {}
-set_llm_cache(SQLiteCache(database_path="cache/llm.db"))
+logger = logging.getLogger(__name__)
 
 
 def timed(name, fn):
     def wrapper(x):
         t = time.perf_counter()
-        out = fn(x)
+        try:
+            out = fn(x)
+        except Exception:
+            logger.exception("Research pipeline stage '%s' failed", name)
+            raise
         TIMES[name] = time.perf_counter() - t
         return out
 
@@ -67,5 +71,9 @@ chain = (
 
 def run(question: str):
     TIMES.clear()
-    result = chain.invoke(question)
+    try:
+        result = chain.invoke(question)
+    except Exception:
+        logger.exception("Research pipeline failed")
+        raise
     return result, dict(TIMES)

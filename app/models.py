@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field, HttpUrl
+from pydantic import BaseModel, Field, HttpUrl, field_validator, model_validator
 from typing import Literal
 from enum import Enum
 
@@ -59,8 +59,9 @@ class Paper(BaseModel):
 
 
 class PaperScore(BaseModel):
-    index: int = Field(
-        description="The number shown in square brackets before the paper."
+    paper_id: str = Field(
+        min_length=1,
+        description="Copy the exact paper_id shown for the paper being scored.",
     )
     relevance: int = Field(
         ge=0,
@@ -140,6 +141,19 @@ class ConflictExplanation(BaseModel):
     factor: Literal[
         "task", "dataset", "model size", "data size", "method", "unclear"
     ] = Field(description="The main factor behind the disagreement")
+
+    @field_validator("explanation")
+    @classmethod
+    def validate_word_count(cls, value):
+        if len(value.split()) >= 40:
+            raise ValueError("Explanation must be under 40 words")
+        return value
+
+    @model_validator(mode="after")
+    def handle_unclear(self):
+        if self.factor == "unclear":
+            self.explanation = "Explanation unavailable"
+        return self
 
 
 class Conflict(BaseModel):
