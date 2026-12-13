@@ -3,6 +3,16 @@ from typing import Literal
 from enum import Enum
 
 
+class RouteQuery(BaseModel):
+    intent: Literal["research", "chitchat", "out_of_scope"] = Field(
+        description="research = a question about ML/AI that academic papers can address; chitchat = greeting, thanks, or filler; out_of_scope = any other request."
+    )
+    quick_reply: str = Field(
+        default="",
+        description="One friendly sentence for chitchat or out_of_scope; empty for research.",
+    )
+
+
 class SubQuestion(BaseModel):
     question: str = Field(
         description="One specific, searchable research sub-question that is part of answering the original question."

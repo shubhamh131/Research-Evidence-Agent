@@ -298,6 +298,11 @@
         });
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || 'The research request failed.');
+        if (data.type && data.reply) {
+          runStatus.textContent = data.reply;
+          introGrid.hidden = false;
+          return;
+        }
         renderResearch(data);
         runStatus.textContent = 'Research complete.';
         introGrid.hidden = true;

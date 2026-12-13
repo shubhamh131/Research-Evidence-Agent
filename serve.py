@@ -58,6 +58,17 @@ def research():
         return jsonify({"error": "Questions must be 1,000 characters or fewer."}), 400
 
     try:
+        from app.gatekeeper import check_query
+
+        decision = check_query(question)
+        if decision.intent != "research":
+            return jsonify(
+                {
+                    "type": decision.intent,
+                    "reply": decision.quick_reply,
+                }
+            ), 200
+
         from app.chain import run
 
         result, timings = run(question)
