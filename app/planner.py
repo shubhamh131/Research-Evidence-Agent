@@ -8,11 +8,25 @@ from app.models import ResearchPlan
 load_dotenv()
 logger = logging.getLogger(__name__)
 llm = ChatGroq(model="openai/gpt-oss-20b", temperature=0.3)
-SYSTEM_TEXT = """You are a research planner. Break the user's research question into 3-5 specific sub-questions that together cover it.
+
+SYSTEM_TEXT = """
+You are a neutral research planner.
+
+Break the user's research question into 3-5 specific
+sub-questions that collectively investigate the topic.
+
 Rules:
-- Include at least one sub-question with stance "opposing" that looks for evidence against the question's premise, or for exceptions.
-- Give each sub-question 1-2 short keyword-style search queries suited to arXiv and Semantic Scholar.
-- Do not answer the question. Only plan the research."""
+- Do not assume the user's question contains a claim.
+- Do not force supporting or opposing perspectives.
+- Identify different research dimensions relevant to the question.
+- For comparative questions, investigate each approach
+  and their direct comparison.
+- Include limitations and exceptions where relevant.
+- Make each sub-question independently searchable.
+- Give each sub-question 1-2 short keyword-style
+  search queries suited to arXiv and Semantic Scholar.
+- Do not answer the question. Only plan the research.
+"""
 
 prompt = ChatPromptTemplate.from_messages(
     [("system", SYSTEM_TEXT), ("human", "{question}")]

@@ -14,15 +14,13 @@ class RouteQuery(BaseModel):
 
 
 class SubQuestion(BaseModel):
-    question: str = Field(
-        description="One specific, searchable research sub-question that is part of answering the original question."
+    question: str = Field(description="One specific, searchable research sub-question.")
+
+    dimension: str = Field(
+        description="Research aspect being investigated, such as fundamentals, architecture, comparison, limitations or exceptions."
     )
-    stance: Literal["supporting", "opposing", "neutral"] = Field(
-        description="supporting if this sub-question looks for evidence that agrees with the original question's premise. opposing if it looks for evidence against it or for exceptions. neutral if it only gathers background or comparison."
-    )
-    queries: list[str] = Field(
-        description="1-2 short keyword-style search queries for finding papers on this sub-question. Use technical keywords, not full sentences."
-    )
+
+    queries: list[str] = Field(description="1-2 short keyword-style search queries.")
 
 
 class ResearchPlan(BaseModel):
@@ -30,7 +28,7 @@ class ResearchPlan(BaseModel):
         description="The user's original research question, unchanged."
     )
     sub_questions: list[SubQuestion] = Field(
-        description="3-5 sub-questions that together cover the original question. At least one must have stance 'opposing'."
+        description="3-5 diverse sub-questions covering the original research question."
     )
 
 
