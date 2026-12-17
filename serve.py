@@ -21,24 +21,20 @@ app.config["MAX_CONTENT_LENGTH"] = 1024 * 1024
 limiter = Limiter(get_remote_address, app=app, default_limits=[])
 
 
+def clear_old_report():
+    """Deletes any previous report file so the app starts fresh."""
+    file_path = ROOT / "cache" / "card_eval_results.json"
+    if os.path.exists(file_path):
+        os.remove(file_path)
+
+
+# Run during application startup, including when Gunicorn imports ``serve:app``.
+clear_old_report()
+
+
 @app.route("/", methods=["GET"])
 def home():
     return send_from_directory(ROOT, "index.html")
-
-
-@app.route("/api/evals/latest", methods=["GET"])
-def latest_eval():
-    report_path = ROOT / "cache" / "card_eval_results.json"
-
-    if not report_path.exists():
-        return jsonify({"error": "No card evaluation report yet."}), 404
-
-    try:
-        data = json.loads(report_path.read_text(encoding="utf-8"))
-        return jsonify(data)
-    except (json.JSONDecodeError, OSError):
-        app.logger.exception("Could not read evaluation report")
-        return jsonify({"error": "Could not read evaluation report."}), 500
 
 
 @app.route("/api/research", methods=["POST"])
@@ -159,6 +155,21 @@ def research():
         return jsonify(
             {"error": "An unexpected error occurred during research. Please try again."}
         ), 500
+
+
+@app.route("/api/evals/latest", methods=["GET"])
+def evaluation():
+    file_path = ROOT / "cache" / "card_eval_results.json"
+
+    try:
+        with file_path.open("r", encoding="utf-8") as f:
+            file_data = json.load(f)
+    except FileNotFoundError:
+        return jsonify({"error": "No evaluation report found."}), 404
+    except json.JSONDecodeError:
+        return jsonify({"error": "card_eval_results.json contains invalid JSON"}), 500
+
+    return jsonify(file_data), 200
 
 
 if __name__ == "__main__":

@@ -193,7 +193,7 @@
       </a>
       <nav class="nav" aria-label="Main navigation">
         <button class="nav-btn active" data-view="research">Research</button>
-        <!-- <button class="nav-btn" data-view="evaluations">Evaluations</button> -->
+        <button class="nav-btn" data-view="evaluations">Evaluations</button>
       </nav>
     </div>
   </header>
@@ -351,9 +351,10 @@
         const cases = (data.items || []).map(item => `<article class="eval-item"><div><h3>${escapeHtml(item.title)}</h3><p>arXiv:${escapeHtml((item.arxiv_id || '').replace(/v\d+$/, ''))} · ${escapeHtml(item.label_note || '')}</p></div><div class="eval-result"><div><span class="direction-pill ${directionFor(item.actual_answer)}">${escapeHtml(item.actual_answer)}</span><span class="direction-pill ${item.correct ? 'supports' : 'contradicts'}">${item.correct ? 'match' : 'mismatch'}</span></div><small>Gold: ${escapeHtml(item.expected_answer)} · Finding ${item.actual_has_finding ? 'yes' : 'no'} / gold ${item.expected_has_finding ? 'yes' : 'no'}</small></div></article>`).join('');
         root.innerHTML = `<p class="eval-intro">Fixed benchmark · ${escapeHtml(data.item_count)} paper cards</p><div class="eval-grid"><div class="panel eval-metric"><div class="panel-kicker">Finding detection</div><div class="stat-value">${percent(metrics.has_finding_accuracy)}</div><div class="eval-caption">Correct has_finding labels</div></div><div class="panel eval-metric"><div class="panel-kicker">Direction · findings</div><div class="stat-value">${percent(metrics.answer_accuracy_on_findings)}</div><div class="eval-caption">Correct answers on positive examples</div></div><div class="panel eval-metric"><div class="panel-kicker">Direction · all papers</div><div class="stat-value">${percent(metrics.answer_accuracy_all)}</div><div class="eval-caption">Includes papers with no finding</div></div><div class="panel eval-metric"><div class="panel-kicker">Exact card match</div><div class="stat-value">${percent(metrics.exact_accuracy)}</div><div class="eval-caption">Finding and answer both correct</div></div></div><h2 class="section-title eval-section">Case-by-case</h2><div class="eval-list">${cases}</div><p class="fine-print">Small hand-labeled set; use these scores to spot errors, not as a broad estimate of model quality.</p>`;
       } catch (error) {
-        root.innerHTML = `<div class="empty-panel"><strong>No saved evaluation report</strong>${escapeHtml(error.message)}<br><br>Run <code>python evals/run_card_eval.py</code> from the project root, then reload this tab.</div>`;
+        root.innerHTML = `<div class="empty-panel"><strong>No saved evaluation report</strong>${escapeHtml(error.message)}<br><br> from the project root, then reload this tab.</div>`;
       }
     }
   </script>
 </body>
+
 </html>
